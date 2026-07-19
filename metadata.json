@@ -1,0 +1,6 @@
+{
+  "name": "Mathematical University Scheduler",
+  "description": "A powerful full-stack course enrollment and timetable coordinate system featuring real-time schedule conflict detection, interactive prerequisite path DAG visualization, and Welsh-Powell graph-coloring solvers for optimal exam schedules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

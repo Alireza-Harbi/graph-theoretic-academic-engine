@@ -1,0 +1,20 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Local Dev (with Emscripten)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "source ~/emsdk/emsdk_env.sh >/dev/null 2>&1 || true && cd \"${workspaceFolder}\" && bash start_local.sh"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "panel": "shared"
+      }
+    }
+  ]
+}
