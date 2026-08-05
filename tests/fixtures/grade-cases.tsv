@@ -1,0 +1,20 @@
+input	valid	normalized
+18.5	true	18.5
+0	true	0
+20	true	20
+20.0	true	20
+ 18.5 	true	18.5
+-0.1	false
+20.1	false
+abc	false
+18abc	false
+/17	false
+10/	false
+10/15	false
+10/15/20	false
+1e1	false
++18	false
+18.	false
+	false
+NaN	false
+Infinity	false
