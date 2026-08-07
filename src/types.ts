@@ -23,9 +23,7 @@ export interface Conflict {
 
 export interface StudentCourse {
   courseCode: string;
-  midterm: number;
-  finalGrade: number;
-  grade: number; // overall average
+  grade: number; // canonical overall grade from 0 to 20
   schedule: string;
   prerequisites: string[];
 }
@@ -43,9 +41,7 @@ export interface Student {
 export interface CourseStudent {
   studentId: string;
   name: string;
-  midterm: number;
-  finalGrade: number;
-  grade: number; // overall average
+  grade: number; // canonical overall grade from 0 to 20
 }
 
 export interface Course {

@@ -5,7 +5,7 @@ import {
   ChevronRight, Calendar, Sparkles, Check, CheckCircle2, UserPlus,
   FileText, Edit3
 } from 'lucide-react';
-import { AppState, Student, StudentCourse } from '../types';
+import { AppState } from '../types';
 import WeeklyCalendar from './WeeklyCalendar';
 import PrerequisiteGraph from './PrerequisiteGraph';
 
@@ -42,8 +42,7 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
   const [editingStudentId, setEditingStudentId] = useState(false);
   const [newStudentIdStr, setNewStudentIdStr] = useState('');
   const [editingCourseCode, setEditingCourseCode] = useState<string | null>(null);
-  const [editMidterm, setEditMidterm] = useState('0');
-  const [editFinal, setEditFinal] = useState('0');
+  const [editGrade, setEditGrade] = useState('0');
 
   // Synchronize notes and editing states when student changes
   const [lastSelectedStudentId, setLastSelectedStudentId] = useState('');
@@ -97,7 +96,7 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
       courses: [
         {
           course_id: initialCourse,
-          grade: parseFloat(initialGrade),
+          grade: initialGrade,
         }
       ]
     };
@@ -146,7 +145,7 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
     const payload = {
       student_id: selectedStudent.id,
       course_id: enrollCourseCode,
-      grade: parseFloat(enrollGrade),
+      grade: enrollGrade,
     };
 
     try {
@@ -422,19 +421,15 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
                       <h4 className="text-xs font-bold font-mono text-gray-900">{c.courseCode}</h4>
                       <span className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-full ${
                         c.grade >= 15 ? 'bg-emerald-50 text-emerald-700' : c.grade >= 10 ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-700'
-                      }`} title="Course Average">
-                        Avg: {c.grade} / 20
+                      }`} title="Overall Grade">
+                        Grade: {c.grade} / 20
                       </span>
                     </div>
 
                     <div className="mt-3 space-y-1 bg-gray-50/70 rounded-lg p-2.5 border border-gray-50/50">
                       <div className="flex justify-between text-[10px]">
-                        <span className="text-gray-500 font-semibold">Midterm Exam:</span>
-                        <span className="font-mono font-bold text-gray-800">{c.midterm ?? 0} / 20</span>
-                      </div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-gray-500 font-semibold">Final Exam:</span>
-                        <span className="font-mono font-bold text-gray-800">{c.finalGrade ?? 0} / 20</span>
+                        <span className="text-gray-500 font-semibold">Overall Grade:</span>
+                        <span className="font-mono font-bold text-gray-800">{c.grade} / 20</span>
                       </div>
                     </div>
 
@@ -448,18 +443,15 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        const mid = parseFloat(editMidterm) || 0;
-                        const fin = parseFloat(editFinal) || 0;
-                        if (mid < 0 || mid > 20 || fin < 0 || fin > 20) {
-                          alert('Scores must be between 0 and 20.');
+                        if (!editGrade.trim()) {
+                          alert('Grade is required.');
                           return;
                         }
                         try {
                           await onMutation('update_student_grades', {
                             student_id: selectedStudent.id,
                             course_id: c.courseCode,
-                            midterm: mid,
-                            finalGrade: fin,
+                            grade: editGrade,
                           });
                           setEditingCourseCode(null);
                         } catch (err: any) {
@@ -468,31 +460,17 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
                       }}
                       className="mt-3 pt-3 border-t border-gray-100 space-y-2"
                     >
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block text-[8px] font-bold text-gray-400 uppercase">Midterm</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="20"
-                            step="0.1"
-                            value={editMidterm}
-                            onChange={(e) => setEditMidterm(e.target.value)}
-                            className="w-full px-2 py-1 text-[10px] border border-gray-200 rounded focus:outline-none focus:border-indigo-400 font-mono"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[8px] font-bold text-gray-400 uppercase">Final</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="20"
-                            step="0.1"
-                            value={editFinal}
-                            onChange={(e) => setEditFinal(e.target.value)}
-                            className="w-full px-2 py-1 text-[10px] border border-gray-200 rounded focus:outline-none focus:border-indigo-400 font-mono"
-                          />
-                        </div>
+                      <div>
+                        <label className="block text-[8px] font-bold text-gray-400 uppercase">Overall Grade</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="20"
+                          step="0.1"
+                          value={editGrade}
+                          onChange={(e) => setEditGrade(e.target.value)}
+                          className="w-full px-2 py-1 text-[10px] border border-gray-200 rounded focus:outline-none focus:border-indigo-400 font-mono"
+                        />
                       </div>
                       <div className="flex justify-end gap-1">
                         <button
@@ -515,13 +493,12 @@ export default function StudentExplorer({ state, onMutation, loading }: StudentE
                       <div className="flex gap-2">
                         <button
                           onClick={() => {
-                            setEditMidterm(String(c.midterm ?? 0));
-                            setEditFinal(String(c.finalGrade ?? 0));
+                            setEditGrade(String(c.grade));
                             setEditingCourseCode(c.courseCode);
                           }}
                           className="text-[10px] text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
                         >
-                          Edit Scores
+                          Edit Grade
                         </button>
                         <button
                           onClick={async () => {

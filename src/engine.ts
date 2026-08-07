@@ -32,23 +32,6 @@ import {
   ScheduleConflictSummary,
   AppState,
 } from './types';
-export function parseGradePair(gradeStr: string): { midterm: number; finalGrade: number; average: number } {
-  const clean = String(gradeStr || '').trim();
-  if (!clean) {
-    return { midterm: 0, finalGrade: 0, average: 0 };
-  }
-  if (clean.includes('/')) {
-    const parts = clean.split('/');
-    const midterm = parseFloat(parts[0]) || 0;
-    const finalGrade = parseFloat(parts[1]) || 0;
-    const average = parseFloat(((midterm + finalGrade) / 2).toFixed(2));
-    return { midterm, finalGrade, average };
-  } else {
-    // If user didn't mention midterm, it'll consider 0 out of 20 and final is the single score
-    const val = parseFloat(clean) || 0;
-    return { midterm: 0, finalGrade: val, average: parseFloat((val / 2).toFixed(2)) };
-  }
-}
 
 const CSV_HEADERS = [
   'StudentID',
@@ -71,6 +54,28 @@ export class CsvMutationError extends Error {
     this.name = 'CsvMutationError';
     this.statusCode = statusCode;
   }
+}
+
+// Canonical Grade format: one complete decimal value in the inclusive range 0-20.
+// Scientific notation, signs, partial numbers, and midterm/final pairs are rejected.
+const GRADE_PATTERN = /^(?:20(?:\.0+)?|(?:[0-9]|1[0-9])(?:\.[0-9]+)?)$/;
+
+export function parseGrade(value: unknown): number {
+  const text = String(value ?? '').trim();
+  if (!GRADE_PATTERN.test(text)) {
+    throw new CsvMutationError('Grade must be a complete numeric value from 0 to 20.');
+  }
+
+  const grade = Number(text);
+  if (!Number.isFinite(grade) || grade < 0 || grade > 20) {
+    throw new CsvMutationError('Grade must be a complete numeric value from 0 to 20.');
+  }
+
+  return grade;
+}
+
+export function normalizeGrade(value: unknown): string {
+  return String(parseGrade(value));
 }
 
 // Normalized line endings
@@ -194,28 +199,6 @@ function normalizeCourseId(value: any): string {
   return courseId;
 }
 
-function normalizeGrade(value: any): string {
-  const text = String(value ?? '').trim();
-  if (text.includes('/')) {
-    const parts = text.split('/');
-    if (parts.length !== 2) {
-      throw new CsvMutationError('Grade must be a number from 0 to 20 or in "midterm/final" format.');
-    }
-    const midterm = parseFloat(parts[0]) || 0;
-    const finalGrade = parseFloat(parts[1]) || 0;
-    if (midterm < 0 || midterm > 20 || finalGrade < 0 || finalGrade > 20) {
-      throw new CsvMutationError('Midterm and Final grades must be numbers from 0 to 20.');
-    }
-    return `${midterm}/${finalGrade}`;
-  }
-  const numericGrade = Number(value);
-  if (!Number.isFinite(numericGrade) || numericGrade < 0 || numericGrade > 20) {
-    throw new CsvMutationError('Grade must be a number from 0 to 20.');
-  }
-  // Rule 5: If the user didn't mention midterm, midterm is 0 out of 20, and final is the numericGrade
-  return `0/${numericGrade}`;
-}
-
 // Time parsing e.g. "Mon 09:00-11:00"
 // PORTED FROM: RoomCounter.cpp — appendScheduleEvents
 export function parseClassTimes(scheduleStr: string): ClassTime[] {
@@ -335,13 +318,11 @@ export function compileState(enrollments: Enrollment[]): AppState {
   // Compile final courses list
   const courses: Course[] = Array.from(courseMap.entries()).map(([code, data]) => {
     const studentsList = Array.from(data.studentEnrollments.entries()).map(([studentId, r]) => {
-      const parsed = parseGradePair(r.Grade);
+      const grade = parseGrade(r.Grade);
       return {
         studentId,
         name: r.Name,
-        midterm: parsed.midterm,
-        finalGrade: parsed.finalGrade,
-        grade: parsed.average,
+        grade,
       };
     });
     const totalGrades = studentsList.reduce((sum, s) => sum + s.grade, 0);
@@ -362,12 +343,10 @@ export function compileState(enrollments: Enrollment[]): AppState {
       // Look up prerequisites from courseMap to keep synced
       const cMeta = courseMap.get(courseCode);
       const prerequisites = cMeta ? Array.from(cMeta.prerequisites) : [];
-      const parsed = parseGradePair(r.Grade);
+      const grade = parseGrade(r.Grade);
       return {
         courseCode,
-        midterm: parsed.midterm,
-        finalGrade: parsed.finalGrade,
-        grade: parsed.average,
+        grade,
         schedule: r.ClassTimeSchedule || cMeta?.schedule || '',
         prerequisites,
       };
@@ -766,19 +745,16 @@ export async function applyMutation(csvPath: string, action: string, payload: an
   } else if (normalizedAction === 'update_student_grades') {
     const studentId = normalizeStudentId(payload.student_id || payload.studentId);
     const courseId = normalizeCourseId(payload.course_id || payload.courseId || payload.course_code || payload.courseCode);
-    const midterm = parseFloat(payload.midterm ?? 0);
-    const finalGrade = parseFloat(payload.finalGrade ?? payload.final_grade ?? 0);
-
-    if (midterm < 0 || midterm > 20 || finalGrade < 0 || finalGrade > 20) {
-      throw new CsvMutationError('Grades must be between 0 and 20.');
-    }
+    const grade = normalizeGrade(
+      payload.grade ?? payload.average_score ?? payload.averageScore ?? payload.average,
+    );
 
     const row = rows.find((r) => r.StudentID === studentId && r.CourseCode === courseId);
     if (!row) {
       throw new CsvMutationError(`Enrollment for student ${studentId} in course ${courseId} not found.`);
     }
 
-    row.Grade = `${midterm}/${finalGrade}`;
+    row.Grade = grade;
   } else if (normalizedAction === 'update_student_notes') {
     const studentId = normalizeStudentId(payload.student_id || payload.studentId);
     const notesStr = String(payload.notes ?? '').trim();

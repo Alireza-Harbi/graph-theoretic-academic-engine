@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "Grade.h"
+
 namespace {
 
 constexpr float passingScore = 10.0F;
@@ -173,21 +175,6 @@ void sortAndRemoveDuplicates(std::vector<Value>& values) {
     return matchesStrictPattern(courseId, courseIdPattern);
 }
 
-[[nodiscard]] bool tryParseScore(const std::string& rawScore,
-                                 float& score) {
-    try {
-        std::size_t parsedCharacters = 0;
-        score = std::stof(rawScore, &parsedCharacters);
-        return parsedCharacters == rawScore.size() &&
-               score >= 0.0F &&
-               score <= 20.0F;
-    } catch (const std::invalid_argument&) {
-        return false;
-    } catch (const std::out_of_range&) {
-        return false;
-    }
-}
-
 void warnMalformedRow(std::size_t lineNumber,
                       const std::string& reason) {
     static_cast<void>(lineNumber);
@@ -271,13 +258,14 @@ EngineData DataLoader::loadCsv(const std::string& filepath) {
             continue;
         }
 
-        float score = 0.0F;
-        if (!tryParseScore(rawScore, score)) {
+        const auto parsedScore = academic::parseOverallGrade(rawScore);
+        if (!parsedScore.has_value()) {
             warnMalformedRow(
                 lineNumber,
                 "Invalid Grade '" + rawScore + "'");
             continue;
         }
+        const float score = *parsedScore;
 
         const auto existingCourse = courses.find(courseId);
         if (existingCourse != courses.end() &&
