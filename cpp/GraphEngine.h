@@ -72,6 +72,10 @@ struct GraphEdge {
 
 struct ColoringResult {
     std::unordered_map<std::string, int> colors;
+    std::string algorithm;
+    int lowerBound = 0;
+    int upperBound = 0;
+    bool isOptimal = false;
 };
 
 struct ConflictGraphAnalysis {
@@ -89,6 +93,8 @@ public:
     void printGraph();
 
     std::unordered_map<std::string, int> solveDSATUR(int& out_k);
+
+    [[nodiscard]] ColoringResult analyzeDSATUR();
 
     int findMaximumClique() const;
 

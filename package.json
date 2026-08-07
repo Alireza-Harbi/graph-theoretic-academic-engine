@@ -9,8 +9,9 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "npm run test:grade",
-    "test:grade": "node --import tsx --test tests/grade.test.ts && bash scripts/test_cpp_grades.sh"
+    "test": "npm run test:grade && npm run test:coloring",
+    "test:grade": "node --import tsx --test tests/grade.test.ts && bash scripts/test_cpp_grades.sh",
+    "test:coloring": "node --import tsx --test tests/coloring.test.ts && bash scripts/test_cpp_coloring.sh"
   },
   "dependencies": {
     "@rollup/rollup-linux-arm64-gnu": "^4.62.2",

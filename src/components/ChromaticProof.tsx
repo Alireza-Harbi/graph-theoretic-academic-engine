@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, ChevronDown, ChevronUp, Info, HelpCircle, Layers, CheckCircle2 } from 'lucide-react';
+import { Sparkles, ChevronDown, ChevronUp, Info, Layers, CheckCircle2 } from 'lucide-react';
 import { AppState } from '../types';
 
 interface ChromaticProofProps {
@@ -31,7 +31,7 @@ export default function ChromaticProof({ state }: ChromaticProofProps) {
     }
   });
 
-  // Calculate degrees and Welsh-Powell order
+  // Calculate degrees for a deterministic display order
   const courseDetails = state.courses.map((c) => {
     const adj = Array.from(adjacencyList[c.code] || []);
     const degree = adj.length;
@@ -44,15 +44,19 @@ export default function ChromaticProof({ state }: ChromaticProofProps) {
       degree,
       conflictsWith: adj,
       slotName: slot ? slot.timeSlot : 'Unscheduled',
-      slotIndex: slot ? slot.slotIndex : -1,
       color: slot ? slot.color : '#9CA3AF',
     };
   });
 
-  // Sort by Welsh-Powell ordering: Degree descending
+  // Sort the table by degree descending; this does not claim solver order.
   const sortedDetails = [...courseDetails].sort((a, b) => b.degree - a.degree);
 
-  const chromaticNumber = state.examSchedule.length;
+  const {
+    algorithm,
+    lowerBound,
+    upperBound: usedColorCount,
+    isOptimal,
+  } = state.coloringAnalysis;
 
   return (
     <div className="bg-white border border-gray-100 rounded-xl shadow-xs overflow-hidden" id="chromatic-proof-wrapper">
@@ -68,10 +72,14 @@ export default function ChromaticProof({ state }: ChromaticProofProps) {
           </div>
           <div>
             <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-              Mathematical Coloring & Chromatic Number Solver
+              Coloring Bounds & Schedule Verification
             </h4>
             <p className="text-[11px] text-gray-500 font-mono mt-0.5">
-              Graph Chromatic Number χ(G) = <span className="font-bold text-purple-700">{chromaticNumber}</span> slots required
+              {isOptimal ? (
+                <>Proven: χ(G) = <span className="font-bold text-purple-700">{usedColorCount}</span></>
+              ) : (
+                <>Bound: <span className="font-bold text-purple-700">{lowerBound} ≤ χ(G) ≤ {usedColorCount}</span></>
+              )}
             </p>
           </div>
         </div>
@@ -110,15 +118,16 @@ export default function ChromaticProof({ state }: ChromaticProofProps) {
                 <div className="md:col-span-8 space-y-2">
                   <span className="text-[10px] font-bold text-purple-600 uppercase tracking-wider flex items-center gap-1">
                     <Layers className="h-3.5 w-3.5" />
-                    How is this calculated? (Welsh-Powell Greedy Approximation)
+                    How is this calculated? ({algorithm})
                   </span>
                   <p className="text-[11px] text-gray-600 leading-relaxed">
-                    Finding the optimal graph coloring is an <strong>NP-Hard problem</strong>. To schedule exams instantly and optimally, we implement the <strong>Welsh-Powell algorithm</strong>. It runs in O(|V|²) time:
+                    Finding a minimum coloring is <strong>NP-hard</strong>. The current algorithm constructs a valid coloring, while a maximum clique supplies a proven lower bound:
                   </p>
                   <ol className="list-decimal list-inside text-[11px] text-gray-500 space-y-1 font-mono pl-1">
                     <li>Compute conflict degrees deg(v) for each course (number of overlapping course selections).</li>
-                    <li>Sort courses in descending order of conflict degree deg(v) (highest risk first).</li>
+                    <li>{algorithm === 'DSATUR-WASM' ? 'Select courses by saturation degree, then break ties deterministically.' : 'Sort courses by descending conflict degree, then break ties deterministically.'}</li>
                     <li>Greedily assign the lowest available non-conflicting time-slot (color index) to each course.</li>
+                    <li>Compare the clique lower bound with the number of colors used.</li>
                   </ol>
                 </div>
               </div>
@@ -127,13 +136,13 @@ export default function ChromaticProof({ state }: ChromaticProofProps) {
               <div>
                 <h5 className="text-xs font-bold text-gray-900 mb-3 uppercase tracking-wider flex items-center gap-1.5">
                   <Info className="h-4 w-4 text-indigo-500" />
-                  Welsh-Powell Degree Matrix & Coloring Table
+                  Degree-Sorted Conflict & Coloring Table
                 </h5>
                 <div className="overflow-x-auto border border-gray-100 rounded-xl">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-gray-50/80 border-b border-gray-100 font-mono text-[10px] text-gray-500 uppercase">
-                        <th className="py-2.5 px-4 font-bold">WP Order</th>
+                        <th className="py-2.5 px-4 font-bold">Display Order</th>
                         <th className="py-2.5 px-4 font-bold">Course Code</th>
                         <th className="py-2.5 px-4 font-bold text-center">Degree deg(v)</th>
                         <th className="py-2.5 px-4 font-bold">Conflict Adjacency List</th>
@@ -183,10 +192,16 @@ export default function ChromaticProof({ state }: ChromaticProofProps) {
               <div className="p-4 rounded-xl bg-purple-50/45 border border-purple-100/55 flex gap-3">
                 <CheckCircle2 className="h-5 w-5 text-purple-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <h6 className="font-bold text-purple-900 text-xs">Theorem & Correctness Proof</h6>
-                  <p className="text-[11px] text-purple-800 leading-relaxed">
-                    By scheduling exams under this graph-theoretic coloring scheme, <strong>no student is ever scheduled for overlapping exams</strong>. If a conflict existed, those courses would share an edge (u, v) ∈ E, forcing the solver to assign them different colors (exam slots). The current maximum color index used is <strong>{chromaticNumber - 1}</strong>, proving that exactly <strong>{chromaticNumber} exam slots</strong> are sufficient to resolve all dual-enrollment conflicts optimally!
-                  </p>
+                  <h6 className="font-bold text-purple-900 text-xs">Validity & Optimality Status</h6>
+                  {isOptimal ? (
+                    <p className="text-[11px] text-purple-800 leading-relaxed">
+                      The coloring is conflict-free and uses <strong>{usedColorCount} slots</strong>. The maximum clique also has size <strong>{lowerBound}</strong>, so the lower and upper bounds are equal. Therefore <strong>χ(G) = {usedColorCount}</strong>, and optimality is proven for this conflict graph.
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-purple-800 leading-relaxed">
+                      The coloring is conflict-free and shows that <strong>{usedColorCount} slots are sufficient</strong>. The maximum clique proves that at least <strong>{lowerBound} slots</strong> are necessary. Therefore <strong>{lowerBound} ≤ χ(G) ≤ {usedColorCount}</strong>; the exact minimum has not been proven.
+                    </p>
+                  )}
                 </div>
               </div>
 

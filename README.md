@@ -16,11 +16,11 @@ Data flows from the React UI through the Express/Node bridge and into the compil
 
 At the heart of the system are three core graph algorithms:
 
-- DSATUR for computing near-optimal vertex colorings, used to assign courses to non-conflicting time slots.
+- DSATUR for computing valid vertex colorings and an upper bound on the required number of non-conflicting exam slots.
 - Bron-Kerbosch for finding maximal cliques, used to identify groups of courses that cannot share a time slot.
 - Directed Acyclic Graph (DAG) analysis for processing prerequisite relationships and ordering courses according to dependency constraints.
 
-Together, these algorithms produce chromatic numbers for scheduling, identify conflicting course clusters, and maintain prerequisite sequencing in a way that is both efficient and academically sound.
+Together, these algorithms produce valid schedules and rigorous bounds on the chromatic number, identify conflicting course clusters, and maintain prerequisite sequencing. Optimality is reported only when the maximum-clique lower bound equals the coloring upper bound.
 
 ## Quick Start / Installation
 

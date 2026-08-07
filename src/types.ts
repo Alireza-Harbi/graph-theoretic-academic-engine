@@ -59,6 +59,16 @@ export interface ExamSlot {
   color: string; // Hex or CSS color
 }
 
+export type ColoringAlgorithm = 'DSATUR-WASM' | 'Welsh-Powell-TypeScript';
+
+export interface ColoringAnalysis {
+  colors: Record<string, number>;
+  algorithm: ColoringAlgorithm;
+  lowerBound: number;
+  upperBound: number;
+  isOptimal: boolean;
+}
+
 export interface PrerequisiteViolation {
   studentId: string;
   studentName: string;
@@ -82,6 +92,7 @@ export interface AppState {
   scheduleConflicts: ScheduleConflictSummary[];
   prerequisiteViolations: PrerequisiteViolation[];
   examSchedule: ExamSlot[];
+  coloringAnalysis: ColoringAnalysis;
 }
 
 export type ActionType =
