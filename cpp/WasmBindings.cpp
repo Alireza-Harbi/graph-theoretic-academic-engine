@@ -94,16 +94,18 @@ val solveDSATURWasm(val jsStudents) {
     
     ConflictGraph cg;
     cg.buildFromStudents(studentsMap);
-    int slots = 0;
-    auto colors = cg.solveDSATUR(slots);
+    const ColoringResult analysis = cg.analyzeDSATUR();
     
     val res = val::object();
     val jsColors = val::object();
-    for (const auto& pair : colors) {
+    for (const auto& pair : analysis.colors) {
         jsColors.set(pair.first, pair.second);
     }
     res.set("colors", jsColors);
-    res.set("examSlotCount", slots);
+    res.set("algorithm", std::string("DSATUR-WASM"));
+    res.set("lowerBound", analysis.lowerBound);
+    res.set("upperBound", analysis.upperBound);
+    res.set("isOptimal", analysis.isOptimal);
     return res;
 }
 

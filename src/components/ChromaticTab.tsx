@@ -80,14 +80,14 @@ export default function ChromaticTab({ state }: ChromaticTabProps) {
   });
 
   const sortedNodes = [...nodes].sort((a, b) => b.degree - a.degree);
-  const chromaticNumber = state.examSchedule.length;
+  const { lowerBound, upperBound: usedColorCount, isOptimal, algorithm } = state.coloringAnalysis;
 
   return (
     <>
         <div className="viz-block">
             <div className="chromatic-circle">
-                <span style={{ fontSize: '0.5rem' }}>χ(G)</span>
-                <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-accent)' }}>{chromaticNumber}</span>
+                <span style={{ fontSize: '0.5rem' }}>{isOptimal ? 'χ(G)' : 'colors'}</span>
+                <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-accent)' }}>{usedColorCount}</span>
             </div>
             <svg id="svg-conflict-graph" viewBox="0 0 560 300" style={{ width: '100%', height: '300px' }}>
                 {edges.map((edge, idx) => (
@@ -101,7 +101,9 @@ export default function ChromaticTab({ state }: ChromaticTabProps) {
                     </g>
                 ))}
             </svg>
-            <div className="label" style={{ textAlign: 'center', marginBottom: 0 }}>Model: Welsh-Powell Greedy O(|V|²) Solver</div>
+            <div className="label" style={{ textAlign: 'center', marginBottom: 0 }}>
+              {isOptimal ? `Proven χ(G) = ${usedColorCount}` : `Bounds: ${lowerBound} ≤ χ(G) ≤ ${usedColorCount}`} • {algorithm}
+            </div>
         </div>
 
         <div className="table-container">

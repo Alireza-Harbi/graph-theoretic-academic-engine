@@ -366,14 +366,16 @@ export default function CourseManager({ state, onMutation, loading }: CourseMana
                 <div>
                   <h3 className="font-bold text-sm text-gray-900 flex items-center gap-2">
                     <Sparkles className="h-4.5 w-4.5 text-indigo-500 animate-pulse" />
-                    Optimal Exam Scheduler
+                    {state.coloringAnalysis.isOptimal ? 'Proven Optimal Exam Schedule' : 'Conflict-Free Exam Schedule'}
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
                     
                   </p>
                 </div>
                 <div className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-lg border border-indigo-100 text-xs font-bold font-mono">
-                  Chromatic Number: {state.examSchedule.length}
+                  {state.coloringAnalysis.isOptimal
+                    ? `Chromatic Number: ${state.coloringAnalysis.upperBound}`
+                    : `Bounds: ${state.coloringAnalysis.lowerBound} ≤ χ(G) ≤ ${state.coloringAnalysis.upperBound}`}
                 </div>
               </div>
 

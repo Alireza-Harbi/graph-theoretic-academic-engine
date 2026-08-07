@@ -230,6 +230,15 @@ int ConflictGraph::findMaximumClique() const {
     return maximumCliqueSize;
 }
 
+ColoringResult ConflictGraph::analyzeDSATUR() {
+    ColoringResult result;
+    result.algorithm = "DSATUR";
+    result.colors = solveDSATUR(result.upperBound);
+    result.lowerBound = findMaximumClique();
+    result.isOptimal = result.lowerBound == result.upperBound;
+    return result;
+}
+
 void ConflictGraph::bronKerbosch(
     std::unordered_set<std::string>& currentClique,
     std::unordered_set<std::string> candidates,
@@ -320,23 +329,20 @@ void ConflictGraph::bronKerbosch(
 }
 
 void ConflictGraph::printChromaticBounds() {
-    const int omega = findMaximumClique();
+    const ColoringResult result = analyzeDSATUR();
 
-    int colorCount = 0;
-    const std::unordered_map<std::string, int> coloring =
-        solveDSATUR(colorCount);
-    static_cast<void>(coloring);
-
-    if (colorCount == omega) {
+    if (result.isOptimal) {
         std::cout
             << "Optimality mathematically proven: Exact chromatic "
                "number is "
-            << colorCount << ". Exactly " << colorCount
+            << result.upperBound << ". Exactly "
+            << result.upperBound
             << " exam slots needed.\n";
     } else {
         std::cout
-            << "Minimum slots required is mathematically bounded "
-               "between "
-            << omega << " and " << colorCount << ".\n";
+            << "The chromatic number is bounded between "
+            << result.lowerBound << " and "
+            << result.upperBound << "; the current coloring uses "
+            << result.upperBound << " exam slots.\n";
     }
 }

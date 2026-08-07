@@ -220,10 +220,16 @@ export default function App() {
                         <>
                             <div className="diagnostic-card">
                                 <span className="label">Diagnostics</span>
-                                <h3>Perfect Coloring Verified</h3>
-                                <p className="body-text">No two adjacent vertices share the same color. Perfect, overlap-free exam schedules are mathematically guaranteed!</p>
+                                <h3>Valid Coloring Verified</h3>
+                                <p className="body-text">No two adjacent course vertices share the same color, so the displayed schedule has no dual-enrollment conflicts.</p>
                                 <div className="highlight-box">
-                                    <p className="body-text" style={{ color: 'var(--ink)' }}>Exactly <strong>{state.examSchedule.length} exam slot(s)</strong> required to resolve all current dual-enrollment conflicts.</p>
+                                    <p className="body-text" style={{ color: 'var(--ink)' }}>
+                                        {state.coloringAnalysis.isOptimal ? (
+                                            <>Optimality proven: <strong>χ(G) = {state.coloringAnalysis.upperBound}</strong>.</>
+                                        ) : (
+                                            <>Current bound: <strong>{state.coloringAnalysis.lowerBound} ≤ χ(G) ≤ {state.coloringAnalysis.upperBound}</strong>.</>
+                                        )}
+                                    </p>
                                 </div>
                             </div>
                             <div className="diagnostic-card">

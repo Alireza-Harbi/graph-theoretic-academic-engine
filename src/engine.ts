@@ -31,6 +31,7 @@ import {
   PrerequisiteViolation,
   ScheduleConflictSummary,
   AppState,
+  ColoringAnalysis,
 } from './types';
 
 const CSV_HEADERS = [
@@ -225,6 +226,153 @@ export function hasOverlap(t1: ClassTime, t2: ClassTime): boolean {
   return t1.start < t2.end && t2.start < t1.end;
 }
 
+type ConflictAdjacency = Map<string, Set<string>>;
+
+function buildConflictAdjacency(
+  courseCodes: string[],
+  studentCourseGroups: string[][],
+): ConflictAdjacency {
+  const adjacency = new Map<string, Set<string>>();
+  courseCodes.forEach((courseCode) => adjacency.set(courseCode, new Set()));
+
+  for (const group of studentCourseGroups) {
+    const uniqueCourses = [...new Set(group)].filter((courseCode) => adjacency.has(courseCode));
+    for (let left = 0; left < uniqueCourses.length; left += 1) {
+      for (let right = left + 1; right < uniqueCourses.length; right += 1) {
+        const leftCourse = uniqueCourses[left];
+        const rightCourse = uniqueCourses[right];
+        adjacency.get(leftCourse)!.add(rightCourse);
+        adjacency.get(rightCourse)!.add(leftCourse);
+      }
+    }
+  }
+
+  return adjacency;
+}
+
+function intersectVertices(
+  vertices: Set<string>,
+  neighbors: Set<string>,
+): Set<string> {
+  const intersection = new Set<string>();
+  vertices.forEach((vertex) => {
+    if (neighbors.has(vertex)) intersection.add(vertex);
+  });
+  return intersection;
+}
+
+function findMaximumCliqueSize(adjacency: ConflictAdjacency): number {
+  let maximumSize = 0;
+
+  const search = (
+    currentSize: number,
+    candidates: Set<string>,
+    excluded: Set<string>,
+  ): void => {
+    if (currentSize + candidates.size <= maximumSize) return;
+
+    if (candidates.size === 0 && excluded.size === 0) {
+      maximumSize = Math.max(maximumSize, currentSize);
+      return;
+    }
+
+    let pivot: string | undefined;
+    let pivotCandidateNeighbors = -1;
+    for (const vertex of [...candidates, ...excluded]) {
+      const neighbors = adjacency.get(vertex) ?? new Set<string>();
+      let candidateNeighbors = 0;
+      candidates.forEach((candidate) => {
+        if (neighbors.has(candidate)) candidateNeighbors += 1;
+      });
+      if (
+        candidateNeighbors > pivotCandidateNeighbors ||
+        (candidateNeighbors === pivotCandidateNeighbors &&
+          (pivot === undefined || vertex < pivot))
+      ) {
+        pivot = vertex;
+        pivotCandidateNeighbors = candidateNeighbors;
+      }
+    }
+
+    const pivotNeighbors = pivot === undefined
+      ? new Set<string>()
+      : (adjacency.get(pivot) ?? new Set<string>());
+    const branchVertices = [...candidates]
+      .filter((vertex) => !pivotNeighbors.has(vertex))
+      .sort();
+
+    for (const vertex of branchVertices) {
+      if (!candidates.has(vertex)) continue;
+      const neighbors = adjacency.get(vertex) ?? new Set<string>();
+      search(
+        currentSize + 1,
+        intersectVertices(candidates, neighbors),
+        intersectVertices(excluded, neighbors),
+      );
+      candidates.delete(vertex);
+      excluded.add(vertex);
+    }
+  };
+
+  search(0, new Set(adjacency.keys()), new Set());
+  return maximumSize;
+}
+
+function analyzeWithWelshPowell(
+  adjacency: ConflictAdjacency,
+): ColoringAnalysis {
+  const sortedCourses = [...adjacency.keys()].sort((left, right) => {
+    const degreeDifference = adjacency.get(right)!.size - adjacency.get(left)!.size;
+    return degreeDifference !== 0 ? degreeDifference : left.localeCompare(right);
+  });
+
+  const colors: Record<string, number> = {};
+  for (const course of sortedCourses) {
+    const unavailableColors = new Set<number>();
+    adjacency.get(course)!.forEach((neighbor) => {
+      if (colors[neighbor] !== undefined) unavailableColors.add(colors[neighbor]);
+    });
+
+    let color = 0;
+    while (unavailableColors.has(color)) color += 1;
+    colors[course] = color;
+  }
+
+  const lowerBound = findMaximumCliqueSize(adjacency);
+  const upperBound = new Set(Object.values(colors)).size;
+  return {
+    colors,
+    algorithm: 'Welsh-Powell-TypeScript',
+    lowerBound,
+    upperBound,
+    isOptimal: lowerBound === upperBound,
+  };
+}
+
+function buildExamSchedule(colors: Record<string, number>): ExamSlot[] {
+  const colorMap = new Map<number, string[]>();
+  Object.entries(colors).forEach(([course, color]) => {
+    if (!colorMap.has(color)) colorMap.set(color, []);
+    colorMap.get(color)!.push(course);
+  });
+
+  const slotTimes = [
+    'Slot A: Sat 09:00-11:00', 'Slot B: Sat 14:00-16:00', 'Slot C: Sun 09:00-11:00', 'Slot D: Sun 14:00-16:00',
+    'Slot E: Mon 09:00-11:00', 'Slot F: Mon 14:00-16:00', 'Slot G: Tue 09:00-11:00', 'Slot H: Tue 14:00-16:00',
+    'Slot I: Wed 09:00-11:00', 'Slot J: Wed 14:00-16:00', 'Slot K: Thu 09:00-11:00', 'Slot L: Thu 14:00-16:00',
+  ];
+  const slotColors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#14B8A6'];
+
+  return Array.from(colorMap.entries())
+    .map(([colorIndex, group]) => ({
+      slotIndex: colorIndex,
+      timeSlot: slotTimes[colorIndex] || `Slot ${colorIndex + 1}: TBA`,
+      courses: [...group].sort(),
+      color: slotColors[colorIndex % slotColors.length],
+    }))
+    .sort((left, right) => left.slotIndex - right.slotIndex);
+}
+
 // Generate the list of conflicts for a student
 // PORTED FROM: GraphEngine.cpp — buildFromStudents
 export function findStudentConflicts(courses: { courseCode: string; schedule: string }[]): Conflict[] {
@@ -404,7 +552,13 @@ export function compileState(enrollments: Enrollment[]): AppState {
   }
 
   // Graph Coloring Exam Scheduling
-  let examSchedule: ExamSlot[] = [];
+  const courseCodes = courses.map((course) => course.code);
+  const adjacency = buildConflictAdjacency(
+    courseCodes,
+    students.map((student) => student.courses.map((course) => course.courseCode)),
+  );
+  let coloringAnalysis: ColoringAnalysis;
+
   try {
     if (!isWasmUnavailable() && wasmEngine.solveDSATUR) {
       const jsStudents = students.map(s => ({
@@ -413,83 +567,53 @@ export function compileState(enrollments: Enrollment[]): AppState {
          courses: s.courses.map(c => ({ courseCode: c.courseCode, grade: c.grade }))
       }));
       const res = wasmEngine.solveDSATUR(jsStudents);
-      const colorMap = new Map<number, string[]>();
-      if (res && res.colors) {
-        for (const [course, color] of Object.entries(res.colors)) {
-          const col = color as number;
-          if (!colorMap.has(col)) colorMap.set(col, []);
-          colorMap.get(col)!.push(course);
+      if (!res || !res.colors) throw new Error('WASM coloring result is missing colors.');
+
+      const colors: Record<string, number> = {};
+      const expectedCourses = new Set(courseCodes);
+      for (const [course, rawColor] of Object.entries(res.colors)) {
+        const color = Number(rawColor);
+        if (!expectedCourses.has(course) || !Number.isInteger(color) || color < 0) {
+          throw new Error('WASM coloring result contains an invalid color.');
         }
-        
-        const slotTimes = [
-          'Slot A: Sat 09:00-11:00', 'Slot B: Sat 14:00-16:00', 'Slot C: Sun 09:00-11:00', 'Slot D: Sun 14:00-16:00',
-          'Slot E: Mon 09:00-11:00', 'Slot F: Mon 14:00-16:00', 'Slot G: Tue 09:00-11:00', 'Slot H: Tue 14:00-16:00',
-          'Slot I: Wed 09:00-11:00', 'Slot J: Wed 14:00-16:00', 'Slot K: Thu 09:00-11:00', 'Slot L: Thu 14:00-16:00',
-        ];
-        const slotColors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#14B8A6'];
-        
-        examSchedule = Array.from(colorMap.entries()).map(([colorIndex, group]) => {
-          return {
-            slotIndex: colorIndex,
-            timeSlot: slotTimes[colorIndex] || `Slot ${colorIndex + 1}: TBA`,
-            courses: group,
-            color: slotColors[colorIndex % slotColors.length],
-          };
-        }).sort((a, b) => a.slotIndex - b.slotIndex);
+        colors[course] = color;
       }
+      if (Object.keys(colors).length !== courseCodes.length) {
+        throw new Error('WASM coloring result does not cover every course.');
+      }
+      adjacency.forEach((neighbors, course) => {
+        neighbors.forEach((neighbor) => {
+          if (colors[course] === colors[neighbor]) {
+            throw new Error('WASM coloring result assigns one color to adjacent courses.');
+          }
+        });
+      });
+
+      const lowerBound = findMaximumCliqueSize(adjacency);
+      const upperBound = new Set(Object.values(colors)).size;
+      const isOptimal = lowerBound === upperBound;
+      if (
+        (res.algorithm !== undefined && res.algorithm !== 'DSATUR-WASM') ||
+        (res.lowerBound !== undefined && Number(res.lowerBound) !== lowerBound) ||
+        (res.upperBound !== undefined && Number(res.upperBound) !== upperBound) ||
+        (res.isOptimal !== undefined && res.isOptimal !== isOptimal)
+      ) {
+        throw new Error('WASM coloring metadata disagrees with the verified graph bounds.');
+      }
+      coloringAnalysis = {
+        colors,
+        algorithm: 'DSATUR-WASM',
+        lowerBound,
+        upperBound,
+        isOptimal,
+      };
     } else {
       throw new Error("WASM unavailable, use TS fallback");
     }
-  } catch (e) {
-    // TS Fallback: Welsh-Powell
-    const courseCodes = courses.map((c) => c.code);
-    const degrees = new Map<string, number>();
-    const adjacencyList = new Map<string, Set<string>>();
-    courseCodes.forEach((code) => { adjacencyList.set(code, new Set<string>()); degrees.set(code, 0); });
-    for (const s of students) {
-      const sCourses = s.courses.map((c) => c.courseCode);
-      for (let i = 0; i < sCourses.length; i++) {
-        for (let j = i + 1; j < sCourses.length; j++) {
-          const u = sCourses[i];
-          const v = sCourses[j];
-          if (adjacencyList.has(u) && adjacencyList.has(v)) {
-            adjacencyList.get(u)!.add(v);
-            adjacencyList.get(v)!.add(u);
-          }
-        }
-      }
-    }
-    courseCodes.forEach((code) => { degrees.set(code, adjacencyList.get(code)!.size); });
-    const sortedCourses = [...courseCodes].sort((a, b) => (degrees.get(b) || 0) - (degrees.get(a) || 0));
-    const colors = new Map<string, number>();
-    sortedCourses.forEach((course) => {
-      const neighbors = adjacencyList.get(course) || new Set();
-      const usedColors = new Set<number>();
-      neighbors.forEach((neighbor) => { if (colors.has(neighbor)) usedColors.add(colors.get(neighbor)!); });
-      let color = 0;
-      while (usedColors.has(color)) color++;
-      colors.set(course, color);
-    });
-    const colorMap = new Map<number, string[]>();
-    colors.forEach((color, course) => {
-      if (!colorMap.has(color)) colorMap.set(color, []);
-      colorMap.get(color)!.push(course);
-    });
-    const slotTimes = [
-      'Slot A: Sat 09:00-11:00', 'Slot B: Sat 14:00-16:00', 'Slot C: Sun 09:00-11:00', 'Slot D: Sun 14:00-16:00',
-      'Slot E: Mon 09:00-11:00', 'Slot F: Mon 14:00-16:00', 'Slot G: Tue 09:00-11:00', 'Slot H: Tue 14:00-16:00',
-      'Slot I: Wed 09:00-11:00', 'Slot J: Wed 14:00-16:00', 'Slot K: Thu 09:00-11:00', 'Slot L: Thu 14:00-16:00',
-    ];
-    const slotColors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#14B8A6'];
-    examSchedule = Array.from(colorMap.entries()).map(([colorIndex, group]) => {
-      return {
-        slotIndex: colorIndex,
-        timeSlot: slotTimes[colorIndex] || `Slot ${colorIndex + 1}: TBA`,
-        courses: group,
-        color: slotColors[colorIndex % slotColors.length],
-      };
-    }).sort((a, b) => a.slotIndex - b.slotIndex);
+  } catch {
+    coloringAnalysis = analyzeWithWelshPowell(adjacency);
   }
+  const examSchedule = buildExamSchedule(coloringAnalysis.colors);
 
   // Compute other summaries
   const totalEnrollments = enrollments.length;
@@ -506,6 +630,7 @@ export function compileState(enrollments: Enrollment[]): AppState {
     scheduleConflicts,
     prerequisiteViolations,
     examSchedule,
+    coloringAnalysis,
   };
 }
 

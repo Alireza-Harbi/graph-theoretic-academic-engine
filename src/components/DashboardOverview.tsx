@@ -29,9 +29,11 @@ export default function DashboardOverview({ state, onSelectTab }: DashboardOverv
     },
     {
       id: 'chromatic',
-      title: 'Chromatic Number',
-      value: state.examSchedule.length,
-      subtitle: 'Min exam slots required',
+      title: state.coloringAnalysis.isOptimal ? 'Chromatic Number' : 'Coloring Upper Bound',
+      value: state.coloringAnalysis.upperBound,
+      subtitle: state.coloringAnalysis.isOptimal
+        ? 'Minimum exam slots proven'
+        : `${state.coloringAnalysis.lowerBound}–${state.coloringAnalysis.upperBound} slots bound χ(G)`,
       icon: Sparkles,
       color: 'bg-purple-50 text-purple-600 border-purple-100',
       tab: 'courses',

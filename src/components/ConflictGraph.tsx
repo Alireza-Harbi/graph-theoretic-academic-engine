@@ -92,7 +92,7 @@ export default function ConflictGraph({ state }: ConflictGraphProps) {
     });
   });
 
-  const chromaticNumber = state.examSchedule.length;
+  const { lowerBound, upperBound: usedColorCount, isOptimal, algorithm } = state.coloringAnalysis;
 
   // Find info about hovered node
   const activeNodeInfo = nodes.find((n) => n.code === hoveredNode);
@@ -112,7 +112,7 @@ export default function ConflictGraph({ state }: ConflictGraphProps) {
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[11px] font-mono text-indigo-600 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full font-bold">
-            Chromatic Number χ(G) = {chromaticNumber}
+            {isOptimal ? `Chromatic Number χ(G) = ${usedColorCount}` : `${lowerBound} ≤ χ(G) ≤ ${usedColorCount}`}
           </span>
         </div>
       </div>
@@ -304,13 +304,13 @@ export default function ConflictGraph({ state }: ConflictGraphProps) {
             <div className="p-3 bg-indigo-50/45 border border-indigo-100/50 rounded-xl flex gap-2 text-[11px] text-indigo-950">
               <CheckCircle2 className="h-4.5 w-4.5 text-indigo-600 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">Coloring Check Passed:</span> No two adjacent vertices share the same color. Perfect, overlap-free exam schedules are mathematically guaranteed!
+                <span className="font-bold">Coloring Check Passed:</span> No two adjacent course vertices share a color, so the displayed exam-slot assignment has no dual-enrollment conflicts.
               </div>
             </div>
             
             <div className="flex items-center gap-2 justify-end text-[10px] font-mono text-gray-400">
               <Award className="h-3.5 w-3.5 text-amber-500" />
-              <span>Welsh-Powell Greedy O(|V|²) Solver Verified</span>
+              <span>{algorithm} • {isOptimal ? 'Optimality proven' : 'Valid upper bound'}</span>
             </div>
           </div>
         </div>
