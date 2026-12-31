@@ -22,7 +22,6 @@ struct StudentAccumulator {
     Student student;
     float total_score = 0.0F;
     std::size_t score_count = 0;
-    std::unordered_set<std::string> enrolled_course_ids;
     std::unordered_set<std::string> passed_course_ids;
 };
 
@@ -165,31 +164,35 @@ void sortAndRemoveDuplicates(std::vector<Value>& values) {
 }
 
 [[nodiscard]] bool isValidStudentId(const std::string& studentId) {
-    static const std::regex studentIdPattern(R"(^\d{7}$)");
+    static const std::regex studentIdPattern(R"(^\d{4,7}$)");
     return matchesStrictPattern(studentId, studentIdPattern);
 }
 
 [[nodiscard]] bool isValidCourseId(const std::string& courseId) {
     static const std::regex courseIdPattern(
-        R"(^[A-Z]{2,4}-\d{3}$)");
+        R"(^[A-Z0-9-]{2,10}$)");
     return matchesStrictPattern(courseId, courseIdPattern);
-}
-
-void warnMalformedRow(std::size_t lineNumber,
-                      const std::string& reason) {
-    static_cast<void>(lineNumber);
-    static_cast<void>(reason);
 }
 
 }  // namespace
 
-EngineData DataLoader::loadCsv(const std::string& filepath) {
+EngineData DataLoader::loadCsv(const std::string& filepath, bool strict) {
     std::ifstream inputFile(filepath, std::ios::binary);
     if (!inputFile) {
         throw std::runtime_error(
             "Unable to open CSV file '" + filepath + "'");
     }
 
+    return readCsv(inputFile, strict);
+}
+
+EngineData DataLoader::readCsv(std::istream& inputFile, bool strict) {
+    const auto handleMalformedRow = [strict](std::size_t line, const std::string& reason) {
+        if (strict) {
+            throw std::invalid_argument("Invalid CSV row " + std::to_string(line) +
+                                        " (" + reason + ")");
+        }
+    };
     std::unordered_map<std::string, StudentAccumulator> students;
     std::unordered_map<std::string, CourseAccumulator> courses;
 
@@ -217,10 +220,12 @@ EngineData DataLoader::loadCsv(const std::string& filepath) {
 
         if ((expectedColumnCount < 4 || expectedColumnCount > 6) ||
             fields.size() != expectedColumnCount) {
-            warnMalformedRow(
+            handleMalformedRow(
                 lineNumber,
                 "Expected " +
-                    std::to_string(expectedColumnCount) +
+                    (expectedColumnCount < 4 || expectedColumnCount > 6
+                         ? std::string("4 to 6")
+                         : std::to_string(expectedColumnCount)) +
                     " columns, found " +
                     std::to_string(fields.size()));
             continue;
@@ -237,35 +242,36 @@ EngineData DataLoader::loadCsv(const std::string& filepath) {
                 ? parseStringList(fields[5])
                 : std::vector<std::string>{};
 
-        if (studentId.empty() || studentName.empty() || courseId.empty()) {
-            warnMalformedRow(
+        // The web app can add a course before its first enrollment.
+        const bool courseOnly = studentId.empty() && studentName.empty() && rawScore.empty();
+        if (!courseOnly && (studentId.empty() || studentName.empty())) {
+            handleMalformedRow(
                 lineNumber,
                 "StudentID, Name, and CourseCode must not be empty");
             continue;
         }
 
-        if (!isValidStudentId(studentId)) {
-            warnMalformedRow(
+        if (!courseOnly && !isValidStudentId(studentId)) {
+            handleMalformedRow(
                 lineNumber,
                 "Invalid Student ID '" + studentId + "'");
             continue;
         }
 
         if (!isValidCourseId(courseId)) {
-            warnMalformedRow(
+            handleMalformedRow(
                 lineNumber,
                 "Invalid Course Code '" + courseId + "'");
             continue;
         }
 
         const auto parsedScore = academic::parseOverallGrade(rawScore);
-        if (!parsedScore.has_value()) {
-            warnMalformedRow(
+        if (!courseOnly && !parsedScore.has_value()) {
+            handleMalformedRow(
                 lineNumber,
                 "Invalid Grade '" + rawScore + "'");
             continue;
         }
-        const float score = *parsedScore;
 
         const auto existingCourse = courses.find(courseId);
         if (existingCourse != courses.end() &&
@@ -273,7 +279,7 @@ EngineData DataLoader::loadCsv(const std::string& filepath) {
             !existingCourse->second.course.class_time_schedule.empty() &&
             existingCourse->second.course.class_time_schedule !=
                 classTimeSchedule) {
-            warnMalformedRow(
+            handleMalformedRow(
                 lineNumber,
                 "Course ID '" + courseId +
                     "' conflicts with class schedule '" +
@@ -285,39 +291,19 @@ EngineData DataLoader::loadCsv(const std::string& filepath) {
             !existingCourse->second.course.prerequisite_edges.empty() &&
             existingCourse->second.course.prerequisite_edges !=
                 prerequisiteEdges) {
-            warnMalformedRow(
+            handleMalformedRow(
                 lineNumber,
                 "Course ID '" + courseId +
                     "' has conflicting prerequisite edges");
             continue;
         }
 
-        auto [studentIterator, studentInserted] =
-            students.try_emplace(studentId);
-        StudentAccumulator& studentData = studentIterator->second;
-        if (studentInserted) {
-            studentData.student.student_name = studentName;
-            studentData.student.student_id = studentId;
-            studentData.student.midterm_score = 0.0F;
-            studentData.student.final_score = 0.0F;
-            studentData.student.average_score = 0.0F;
-        } else if (studentData.student.student_name != studentName) {
-            warnMalformedRow(
-                lineNumber,
-                "Student ID '" + studentId +
-                    "' conflicts with name '" + studentName + "'");
+        const auto previous = students.find(studentId);
+        if (!courseOnly && previous != students.end() &&
+            previous->second.student.student_name != studentName) {
+            handleMalformedRow(lineNumber, "Conflicting name for student '" + studentId + "'");
             continue;
         }
-
-        if (studentData.enrolled_course_ids.insert(courseId).second) {
-            studentData.student.enrolled_courses.push_back(courseId);
-        }
-        if (score >= passingScore &&
-            studentData.passed_course_ids.insert(courseId).second) {
-            studentData.student.passed_courses.push_back(courseId);
-        }
-        studentData.total_score += score;
-        ++studentData.score_count;
 
         auto [courseIterator, courseInserted] =
             courses.try_emplace(courseId);
@@ -343,12 +329,41 @@ EngineData DataLoader::loadCsv(const std::string& filepath) {
                 prerequisiteEdges;
         }
 
+        if (courseOnly) continue;
+
+        const float score = *parsedScore;
+        auto [studentIterator, studentInserted] =
+            students.try_emplace(studentId);
+        StudentAccumulator& studentData = studentIterator->second;
+        if (studentInserted) {
+            studentData.student.student_name = studentName;
+            studentData.student.student_id = studentId;
+            studentData.student.midterm_score = 0.0F;
+            studentData.student.final_score = 0.0F;
+            studentData.student.average_score = 0.0F;
+        }
+
+        auto& grades = studentData.student.grades;
+        if (!grades.emplace(courseId, std::stod(rawScore)).second) {
+            handleMalformedRow(lineNumber, "Duplicate enrollment for " + studentId + " in " + courseId);
+            continue;
+        }
+        studentData.student.enrolled_courses.push_back(courseId);
+        if (score >= passingScore &&
+            studentData.passed_course_ids.insert(courseId).second) {
+            studentData.student.passed_courses.push_back(courseId);
+        }
+        studentData.total_score += score;
+        ++studentData.score_count;
+
         if (courseData.enrolled_student_ids.insert(studentId).second) {
             courseData.course.enrolled_students.push_back(studentId);
         }
         courseData.total_score += score;
         ++courseData.score_count;
     }
+
+    if (inputFile.bad()) throw std::runtime_error("Failed to read CSV data");
 
     EngineData data;
     data.student_roster.reserve(students.size());

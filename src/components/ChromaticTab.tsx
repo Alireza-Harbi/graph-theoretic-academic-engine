@@ -1,138 +1,138 @@
-import { AppState } from '../types';
+import { useMemo, useState } from 'react';
+import { buildConflictAdjacency, shortestConflictPath } from '../graph/conflicts';
+import type { AppState } from '../types';
+import './ChromaticTab.css';
 
-interface ChromaticTabProps {
-  state: AppState;
+function describePath(length: number) {
+  if (length === 0) return 'Separate components. No chain connects these courses.';
+  if (length === 1) return 'Same course. The distance is zero.';
+  if (length === 2) return 'Direct conflict. A shared student needs two different exam slots.';
+  return 'Indirect connection. These endpoints share no students and may use the same slot.';
 }
 
-export default function ChromaticTab({ state }: ChromaticTabProps) {
-  // 1. Build Adjacency List for conflict graph
-  const adjacencyList: Record<string, Set<string>> = {};
-  state.courses.forEach((c) => {
-    adjacencyList[c.code] = new Set<string>();
-  });
+export default function ChromaticTab({ state }: { state: AppState }) {
+  const graph = useMemo(() => buildConflictAdjacency(
+    state.courses.map(c => c.code),
+    state.students.map(s => s.courses.map(c => c.courseCode)),
+  ), [state.courses, state.students]);
 
-  state.students.forEach((student) => {
-    const sCourses = student.courses.map((c) => c.courseCode);
-    for (let i = 0; i < sCourses.length; i++) {
-      for (let j = i + 1; j < sCourses.length; j++) {
-        const u = sCourses[i];
-        const v = sCourses[j];
-        if (adjacencyList[u] && adjacencyList[v]) {
-          adjacencyList[u].add(v);
-          adjacencyList[v].add(u);
-        }
-      }
-    }
-  });
+  const codes = [...graph.keys()].sort();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const source = graph.has(from) ? from : codes[0];
+  const target = graph.has(to) ? to : '';
+  const path = target ? shortestConflictPath(graph, source, target) : [];
+  const onPath = new Set(path);
 
-  // Calculate coordinates in circle
-  const numNodes = state.courses.length;
-  const radius = 100;
-  const cx = 280;
-  const cy = 150;
-  
-  const nodes = state.courses.map((course, idx) => {
-    const angle = (Math.PI * 2 * idx) / (numNodes || 1) - Math.PI / 2;
-    // Find assigned slot color
-    let slotColor = '#3B82F6';
-    let slotName = 'Unassigned';
-    state.examSchedule.forEach(slot => {
-        if (slot.courses.includes(course.code)) {
-            slotColor = slot.color;
-            slotName = slot.timeSlot.split(':')[0]; // Just the slot name "Slot A"
-        }
-    });
+  const { lowerBound, upperBound, isOptimal, algorithm } = state.coloringAnalysis;
+  if (!codes.length) return <p className="body-text">Add courses to see exam conflicts.</p>;
 
+  const slotByCourse = new Map(state.examSchedule.flatMap(slot =>
+    slot.courses.map(code => [code, slot] as const),
+  ));
+  const radius = Math.max(126, 16 * codes.length);
+  const center = radius + 54;
+  const nodes = codes.map((code, index) => {
+    const angle = index * 2 * Math.PI / codes.length - Math.PI / 2;
+    const slot = slotByCourse.get(code);
     return {
-      code: course.code,
-      x: cx + radius * Math.cos(angle),
-      y: cy + radius * Math.sin(angle),
-      degree: adjacencyList[course.code].size,
-      color: slotColor,
-      slotName: slotName,
-      conflictsWith: Array.from(adjacencyList[course.code]),
+      code,
+      x: center + radius * Math.cos(angle),
+      y: center + radius * Math.sin(angle),
+      neighbors: [...graph.get(code)!].sort(),
+      color: slot?.color ?? '#71717a',
+      slotName: slot?.timeSlot.split(':')[0] ?? 'Unassigned',
     };
   });
+  // Bend chords inward so they stay away from labels on the rim.
+  function edgeCurve(a: { x: number; y: number }, b: { x: number; y: number }) {
+    const x = (a.x + b.x + center) / 3;
+    const y = (a.y + b.y + center) / 3;
+    return `M ${a.x} ${a.y} Q ${x} ${y} ${b.x} ${b.y}`;
+  }
 
-  // Build edges
-  const edges: { u: string; v: string; x1: number; y1: number; x2: number; y2: number }[] = [];
-  const seenEdges = new Set<string>();
-  nodes.forEach((uNode) => {
-    const adj = adjacencyList[uNode.code];
-    adj.forEach((vCode) => {
-      const edgeKey1 = `${uNode.code}-${vCode}`;
-      const edgeKey2 = `${vCode}-${uNode.code}`;
-      if (!seenEdges.has(edgeKey1) && !seenEdges.has(edgeKey2)) {
-        seenEdges.add(edgeKey1);
-        const vNode = nodes.find((n) => n.code === vCode);
-        if (vNode) {
-          edges.push({
-            u: uNode.code,
-            v: vCode,
-            x1: uNode.x,
-            y1: uNode.y,
-            x2: vNode.x,
-            y2: vNode.y,
-          });
-        }
-      }
-    });
-  });
-
-  const sortedNodes = [...nodes].sort((a, b) => b.degree - a.degree);
-  const { lowerBound, upperBound: usedColorCount, isOptimal, algorithm } = state.coloringAnalysis;
+  const byCode = new Map(nodes.map(n => [n.code, n]));
+  const byDegree = [...nodes].sort((a, b) => b.neighbors.length - a.neighbors.length);
+  const options = codes.map(code => <option key={code} value={code}>{code}</option>);
 
   return (
-    <>
-        <div className="viz-block">
-            <div className="chromatic-circle">
-                <span style={{ fontSize: '0.5rem' }}>{isOptimal ? 'χ(G)' : 'colors'}</span>
-                <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-accent)' }}>{usedColorCount}</span>
-            </div>
-            <svg id="svg-conflict-graph" viewBox="0 0 560 300" style={{ width: '100%', height: '300px' }}>
-                {edges.map((edge, idx) => (
-                    <line key={idx} x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} stroke="#000000" strokeWidth="1" />
-                ))}
-                
-                {nodes.map(node => (
-                    <g key={node.code}>
-                        <circle cx={node.x} cy={node.y} r="30" fill="white" stroke={node.color} strokeWidth="1.5" />
-                        <text x={node.x} y={node.y + 5} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="10" fill="var(--color-ink)">{node.code}</text>
-                    </g>
-                ))}
-            </svg>
-            <div className="label" style={{ textAlign: 'center', marginBottom: 0 }}>
-              {isOptimal ? `Proven χ(G) = ${usedColorCount}` : `Bounds: ${lowerBound} ≤ χ(G) ≤ ${usedColorCount}`} • {algorithm}
-            </div>
+    <section className="solver">
+      <div className="solver-panel">
+        <div className="solver-header">
+          <h3>Exam conflicts</h3>
+          <span>{isOptimal ? `χ(G) = ${upperBound}` : `${lowerBound} ≤ χ(G) ≤ ${upperBound}`} · {algorithm}</span>
         </div>
-
-        <div className="table-container">
-            <h3 style={{ fontStyle: 'italic' }}>WP Degree Matrix</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Order</th>
-                        <th>Code</th>
-                        <th>Deg</th>
-                        <th>Adjacency</th>
-                        <th>Assigned Slot</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {sortedNodes.map((n, i) => (
-                        <tr key={n.code}>
-                            <td>#{String(i + 1).padStart(2, '0')}</td>
-                            <td>{n.code}</td>
-                            <td>{n.degree}</td>
-                            <td style={n.conflictsWith.length === 0 ? { fontStyle: 'italic', color: '#ccc' } : {}}>
-                                {n.conflictsWith.length > 0 ? n.conflictsWith.join(', ') : 'Ø (No Overlaps)'}
-                            </td>
-                            <td style={{ color: n.color, fontWeight: 700 }}>{n.slotName}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+        <div className="solver-selectors">
+          <label>From
+            <select value={source} onChange={e => setFrom(e.target.value)}>{options}</select>
+          </label>
+          <label>To
+            <select value={target} onChange={e => setTo(e.target.value)}>
+              <option value="">All courses</option>
+              {options}
+            </select>
+          </label>
         </div>
-    </>
+        <div className="solver-result" aria-live="polite">
+          {target ? (
+            <>
+              <strong>{path.length ? path.join(' → ') : 'No path'}</strong>
+              {path.length > 1 && <span> · {path.length - 1} {path.length === 2 ? 'edge' : 'edges'}</span>}
+              <p>{describePath(path.length)}</p>
+            </>
+          ) : <p>Each line links two courses with a shared student. Pick a destination to trace a shortest path.</p>}
+        </div>
+        <div className="solver-plot">
+          <svg id="svg-conflict-graph" role="img" aria-label="Exam conflict graph. The table lists each course and its neighbors."
+               viewBox={`0 0 ${2 * center} ${2 * center}`} style={{ minWidth: Math.min(2 * center, codes.length * 34) }}>
+            {nodes.map(u => u.neighbors.filter(code => u.code < code).map(code => {
+              const v = byCode.get(code)!;
+              return <path key={code} d={edgeCurve(u, v)} fill="none"
+                           stroke={target ? '#dfdeeb' : '#90909f'} strokeWidth="1.3" />;
+            }))}
+            {path.slice(1).map((code, i) => (
+              <path key={code} d={edgeCurve(byCode.get(path[i])!, byCode.get(code)!)}
+                    className="path-edge" fill="none" stroke="var(--color-accent)" strokeWidth="3.5" />
+            ))}
+            {nodes.map(node => {
+              const active = onPath.has(node.code) || (target && (source === node.code || target === node.code));
+              return (
+                <g key={node.code} transform={`translate(${node.x} ${node.y})`}>
+                  <title>{node.code} · {node.slotName}</title>
+                  <rect x="-40" y="-19" width="80" height="38" rx="7" fill={active ? '#eeebff' : 'white'}
+                        stroke={active ? 'var(--color-accent)' : '#ceceda'} strokeWidth={active ? 2 : 1} />
+                  <text y="-3" textAnchor="middle" fontSize="11" fontWeight="600">{node.code}</text>
+                  <circle cx="-20" cy="9" r="3.5" fill={node.color} />
+                  <text x="5" y="12" textAnchor="middle" fontSize="9" fill="#52525b">{node.slotName}</text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+      <section className="panel proof">
+        <h2>Why these slots?</h2>
+        <p>Each pair in this group shares a student, so the group needs {lowerBound} separate slots.</p>
+        <p className="mono">{state.coloringAnalysis.clique.join(' · ')}</p>
+        <p>The verified coloring uses {upperBound} slots for all {codes.length} courses.
+          {isOptimal ? ' The bounds agree. This is the minimum.' : ' A smaller schedule may still exist.'}</p>
+        <h3>Courses by degree</h3>
+        <div className="solver-table">
+          <table>
+            <thead><tr><th>Course</th><th>Degree</th><th>Conflicts with</th><th>Exam slot</th></tr></thead>
+            <tbody>
+              {byDegree.map(node => (
+                <tr key={node.code}>
+                  <td>{node.code}</td>
+                  <td>{node.neighbors.length}</td>
+                  <td>{node.neighbors.join(', ') || 'None'}</td>
+                  <td>{node.slotName}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
   );
 }

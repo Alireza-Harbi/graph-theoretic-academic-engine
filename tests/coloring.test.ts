@@ -120,11 +120,11 @@ const cases = [
 ];
 
 for (const graphCase of cases) {
-  test(`coloring bounds: ${graphCase.name}`, () => {
-    const state = compileState(makeGraphRows(graphCase.vertices, graphCase.edges));
+  test(`coloring bounds: ${graphCase.name}`, async () => {
+    const state = await compileState(makeGraphRows(graphCase.vertices, graphCase.edges));
     const analysis = state.coloringAnalysis;
 
-    assert.equal(analysis.algorithm, 'Welsh-Powell-TypeScript');
+    assert.equal(analysis.algorithm, 'DSATUR-C++');
     assert.equal(analysis.lowerBound, graphCase.lowerBound);
     assert.equal(analysis.upperBound, graphCase.upperBound);
     assert.equal(analysis.isOptimal, graphCase.isOptimal);
@@ -133,11 +133,12 @@ for (const graphCase of cases) {
   });
 }
 
-test('empty conflict graph has matching zero bounds', () => {
-  const analysis = compileState([]).coloringAnalysis;
+test('empty conflict graph has matching zero bounds', async () => {
+  const analysis = (await compileState([])).coloringAnalysis;
   assert.deepEqual(analysis, {
     colors: {},
-    algorithm: 'Welsh-Powell-TypeScript',
+    clique: [],
+    algorithm: 'DSATUR-C++',
     lowerBound: 0,
     upperBound: 0,
     isOptimal: true,

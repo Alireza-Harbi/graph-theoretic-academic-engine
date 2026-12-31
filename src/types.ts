@@ -50,6 +50,7 @@ export interface Course {
   prerequisites: string[];
   students: CourseStudent[];
   averageGrade: number;
+  meetings: { day: number; start: number; end: number; raw: string }[];
 }
 
 export interface ExamSlot {
@@ -59,11 +60,12 @@ export interface ExamSlot {
   color: string; // Hex or CSS color
 }
 
-export type ColoringAlgorithm = 'DSATUR-WASM' | 'Welsh-Powell-TypeScript';
+export type ColoringAlgorithm = 'DSATUR-C++';
 
 export interface ColoringAnalysis {
   colors: Record<string, number>;
   algorithm: ColoringAlgorithm;
+  clique: string[];
   lowerBound: number;
   upperBound: number;
   isOptimal: boolean;
@@ -83,6 +85,8 @@ export interface ScheduleConflictSummary {
 }
 
 export interface AppState {
+  minimumRooms: number;
+  curriculum: { order: string[]; longestPath: number; cycleCourse: string; unknown: string[] };
   students: Student[];
   courses: Course[];
   totalStudents: number;
@@ -95,21 +99,5 @@ export interface AppState {
   coloringAnalysis: ColoringAnalysis;
 }
 
-export type ActionType =
-  | 'add_student'
-  | 'add_course'
-  | 'add_enrollment'
-  | 'enroll_student'
-  | 'update_course_time'
-  | 'change_time'
-  | 'update_student_grades'
-  | 'update_student_notes'
-  | 'update_student_name'
-  | 'update_student_id'
-  | 'update_course_code'
-  | 'generate_schedule'
-  | 'generate_optimal_exam_schedule'
-  | 'get_state'
-  | 'refresh'
-  | 'query'
-  | 'simulate_cancellation';
+export type Mutation = (action: string, payload: Record<string, unknown>) => Promise<void>;
+export interface EditorProps { state: AppState; onMutation: Mutation; loading: boolean }

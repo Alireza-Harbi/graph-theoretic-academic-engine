@@ -102,10 +102,59 @@ void verifyCase(const std::string& name,
     }
 }
 
+void verifyPaths() {
+    ConflictGraph graph;
+    graph.addEnrollmentGroup({"A", "C", "C"});
+    graph.addEnrollmentGroup({"A", "B"});
+    graph.addEnrollmentGroup({"B", "Y"});
+    graph.addEnrollmentGroup({"Y", "Z"});
+    graph.addEnrollmentGroup({"C", "D"});
+    graph.addEnrollmentGroup({"D", "Z"});
+    graph.addEnrollmentGroup({"X"});
+
+    using Path = std::vector<std::string>;
+    require(graph.shortestConflictPath("A", "Z") == Path{"A", "B", "Y", "Z"},
+            "A tie should favor the smaller next course");
+    require(graph.shortestConflictPath("Z", "A") == Path{"Z", "D", "C", "A"},
+            "A reversed query should break ties from the new source");
+    require(graph.shortestConflictPath("A", "C") == Path{"A", "C"},
+            "Adjacent vertices must give a one-edge path");
+    require(graph.shortestConflictPath("X", "X") == Path{"X"},
+            "Distance to self must be zero");
+    require(graph.shortestConflictPath("X", "Z").empty(),
+            "Disconnected endpoints should give an empty path");
+    bool rejected = false;
+    try {
+        static_cast<void>(graph.shortestConflictPath("A", "unknown"));
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    require(rejected, "Unknown course must be distinguished from an isolated one");
+}
+
+void verifyPriorities() {
+    // A and B tie initially. After A gets slot 0, B has priority over D.
+    // C wins the next tie. D sees two neighbors of the same color.
+    ConflictGraph graph;
+    graph.addEnrollmentGroup({"A", "B"});
+    graph.addEnrollmentGroup({"A", "C"});
+    graph.addEnrollmentGroup({"B", "D"});
+    graph.addEnrollmentGroup({"C", "D"});
+    graph.addEnrollmentGroup({"A", "A"});
+    int slots = 0;
+    const auto colors = graph.solveDSATUR(slots);
+    require(slots == 2 && colors.at("A") == 0 && colors.at("B") == 1 &&
+            colors.at("C") == 1 && colors.at("D") == 0,
+            "Expected deterministic coloring on a four-cycle");
+    require(graph.solveDSATUR(slots) == colors, "Heap state leaked between runs");
+}
+
 }  // namespace
 
 int main() {
     try {
+        verifyPaths();
+        verifyPriorities();
         verifyCase("empty graph", {}, {}, 0, 0, true);
         verifyCase("conflicting pair", {"A1", "B1"},
                    {{"A1", "B1"}}, 2, 2, true);
@@ -141,6 +190,6 @@ int main() {
         return 1;
     }
 
-    std::cout << "All coloring-bound tests passed.\n";
+    std::cout << "C++ coloring and path tests passed.\n";
     return 0;
 }

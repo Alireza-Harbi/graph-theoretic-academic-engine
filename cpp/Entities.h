@@ -1,6 +1,7 @@
 #ifndef GAME_ENTITIES_H
 #define GAME_ENTITIES_H
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,7 @@ struct Student {
     float midterm_score;
     float final_score;
     float average_score;
+    std::map<std::string, double> grades;
     std::vector<std::string> enrolled_courses;
     std::vector<std::string> passed_courses;
 };

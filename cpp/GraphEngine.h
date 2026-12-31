@@ -73,6 +73,7 @@ struct GraphEdge {
 struct ColoringResult {
     std::unordered_map<std::string, int> colors;
     std::string algorithm;
+    std::vector<std::string> clique;
     int lowerBound = 0;
     int upperBound = 0;
     bool isOptimal = false;
@@ -90,6 +91,13 @@ public:
     void buildFromStudents(
         const std::unordered_map<std::string, GraphStudent>& studentMap);
 
+    // One student's distinct courses form a clique. Singletons still add a vertex.
+    void addEnrollmentGroup(const std::vector<std::string>& courses);
+
+    // A disconnected pair has an empty path. Unknown course codes are errors.
+    [[nodiscard]] std::vector<std::string> shortestConflictPath(
+        const std::string& from, const std::string& to) const;
+
     void printGraph();
 
     std::unordered_map<std::string, int> solveDSATUR(int& out_k);
@@ -100,7 +108,7 @@ public:
 
     void printChromaticBounds();
 
-    void exportJSON(const std::unordered_map<std::string, GraphStudent>& studentMap, const std::unordered_map<std::string, int>& colors) const;
+    void verifyColoring(const ColoringResult& result) const;
 
 private:
     void bronKerbosch(
@@ -113,7 +121,7 @@ private:
         std::unordered_set<std::string>>
         adjList;
 
-    mutable int maximumCliqueSize = 0;
+    mutable std::vector<std::string> largestClique;
 };
 
 #endif

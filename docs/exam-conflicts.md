@@ -97,3 +97,16 @@ The shortest path now has one edge. All three courses form a triangle.
 Its clique forces three slots, and the coloring achieves three.
 
 </details>
+
+## 7. Check a certificate in the dashboard
+
+Open Chromatic Solver with the main sample CSV. Look up each course listed
+under **Why these slots?** in the neighbors table. Each of the four courses
+has the other three as neighbors, so a three-slot solution is impossible.
+Then check that no two neighbors share a slot. The native engine performs
+both checks before it returns the report.
+
+The dashboard's **Peak rooms** number answers a separate question. It counts
+concurrent weekly class meetings, not the number of exam colors. If a class
+ends at 10:00 and the next one begins at 10:00, the end event is processed
+first. The same room can serve both classes.

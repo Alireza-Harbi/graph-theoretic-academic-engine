@@ -3,7 +3,7 @@
 #include <cctype>
 #include <utility>
 
-#include "GraphEngine.h"
+#include "Entities.h"
 
 namespace {
 
@@ -80,7 +80,7 @@ AndNode::AndNode(std::unique_ptr<ASTNode> leftChild,
     requireChild(this->right, "AndNode");
 }
 
-bool AndNode::evaluate(const StudentInternal& student) const {
+bool AndNode::evaluate(const Student& student) const {
     return left->evaluate(student) && right->evaluate(student);
 }
 
@@ -92,7 +92,7 @@ OrNode::OrNode(std::unique_ptr<ASTNode> leftChild,
     requireChild(this->right, "OrNode");
 }
 
-bool OrNode::evaluate(const StudentInternal& student) const {
+bool OrNode::evaluate(const Student& student) const {
     return left->evaluate(student) || right->evaluate(student);
 }
 
@@ -101,7 +101,7 @@ NotNode::NotNode(std::unique_ptr<ASTNode> childNode)
     requireChild(this->child, "NotNode");
 }
 
-bool NotNode::evaluate(const StudentInternal& student) const {
+bool NotNode::evaluate(const Student& student) const {
     return !child->evaluate(student);
 }
 
@@ -115,7 +115,7 @@ VariableNode::VariableNode(std::string variableName,
     }
 }
 
-bool VariableNode::evaluate(const StudentInternal& student) const {
+bool VariableNode::evaluate(const Student& student) const {
     if (!variableEvaluator) {
         throw std::logic_error(
             "No VariableEvaluator was supplied for variable '" +
@@ -386,7 +386,7 @@ LogicEngine::LogicEngine(std::unique_ptr<ASTNode> rootNode)
     }
 }
 
-bool LogicEngine::evaluate(const StudentInternal& student) const {
+bool LogicEngine::evaluate(const Student& student) const {
     return root->evaluate(student);
 }
 

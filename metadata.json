@@ -1,6 +1,6 @@
 {
-  "name": "Mathematical University Scheduler",
-  "description": "A full-stack course enrollment and timetable coordinate system featuring real-time schedule conflict detection, interactive prerequisite DAG visualization, and graph-coloring bounds for conflict-free exam schedules.",
+  "name": "Graph-Theoretic Academic Engine",
+  "description": "A local C++17 course scheduler with an interactive React dashboard for exam conflicts, room demand and prerequisites.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

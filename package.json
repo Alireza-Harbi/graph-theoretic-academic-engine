@@ -1,35 +1,28 @@
 {
-  "name": "react-example",
+  "name": "graph-theoretic-academic-engine",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --sourcemap --outfile=dist/server.mjs",
+    "dev": "make && tsx server.ts",
+    "build": "make && vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --sourcemap --outfile=dist/server.mjs",
     "start": "node dist/server.mjs --production",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "npm run test:grade && npm run test:coloring && bash scripts/test_native_cli.sh",
-    "test:grade": "node --import tsx --test tests/grade.test.ts && bash scripts/test_cpp_grades.sh",
-    "test:coloring": "node --import tsx --test tests/coloring.test.ts tests/paths.test.ts && bash scripts/test_cpp_coloring.sh"
+    "test": "make test && node --import tsx --test tests/*.test.ts",
+    "test:grade": "make && node --import tsx --test tests/grade.test.ts && bash scripts/test_cpp_grades.sh",
+    "test:coloring": "make && node --import tsx --test tests/coloring.test.ts tests/paths.test.ts && bash scripts/test_cpp_coloring.sh"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
-    "dotenv": "^17.2.3",
     "express": "^4.21.2",
-    "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^6.2.3"
+    "react-dom": "^19.0.1"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
-    "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
-    "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.3"
