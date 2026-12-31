@@ -9,16 +9,16 @@
 #include <string_view>
 #include <vector>
 
-class StudentInternal;
+struct Student;
 
 using VariableEvaluator =
-    std::function<bool(const StudentInternal&, std::string_view)>;
+    std::function<bool(const Student&, std::string_view)>;
 
 class ASTNode {
 public:
     virtual ~ASTNode() = default;
 
-    [[nodiscard]] virtual bool evaluate(const StudentInternal& student) const = 0;
+    [[nodiscard]] virtual bool evaluate(const Student& student) const = 0;
 };
 
 class AndNode final : public ASTNode {
@@ -26,7 +26,7 @@ public:
     AndNode(std::unique_ptr<ASTNode> leftChild,
             std::unique_ptr<ASTNode> rightChild);
 
-    [[nodiscard]] bool evaluate(const StudentInternal& student) const override;
+    [[nodiscard]] bool evaluate(const Student& student) const override;
 
 private:
     std::unique_ptr<ASTNode> left;
@@ -38,7 +38,7 @@ public:
     OrNode(std::unique_ptr<ASTNode> leftChild,
            std::unique_ptr<ASTNode> rightChild);
 
-    [[nodiscard]] bool evaluate(const StudentInternal& student) const override;
+    [[nodiscard]] bool evaluate(const Student& student) const override;
 
 private:
     std::unique_ptr<ASTNode> left;
@@ -49,7 +49,7 @@ class NotNode final : public ASTNode {
 public:
     explicit NotNode(std::unique_ptr<ASTNode> childNode);
 
-    [[nodiscard]] bool evaluate(const StudentInternal& student) const override;
+    [[nodiscard]] bool evaluate(const Student& student) const override;
 
 private:
     std::unique_ptr<ASTNode> child;
@@ -60,7 +60,7 @@ public:
     VariableNode(std::string variableName,
                  VariableEvaluator evaluator);
 
-    [[nodiscard]] bool evaluate(const StudentInternal& student) const override;
+    [[nodiscard]] bool evaluate(const Student& student) const override;
     [[nodiscard]] const std::string& getVariable() const noexcept;
 
 private:
@@ -139,7 +139,7 @@ public:
                          VariableEvaluator evaluator = {});
     explicit LogicEngine(std::unique_ptr<ASTNode> rootNode);
 
-    [[nodiscard]] bool evaluate(const StudentInternal& student) const;
+    [[nodiscard]] bool evaluate(const Student& student) const;
     [[nodiscard]] const ASTNode& getRoot() const noexcept;
 
 private:

@@ -57,7 +57,7 @@ test('canonical Grade parser accepts only complete values from 0 to 20', async (
   assert.equal(normalizeGrade(20), '20');
 });
 
-test('18.5 remains 18.5 in course averages and student GPA calculations', () => {
+test('18.5 remains 18.5 in course averages and student GPA calculations', async () => {
   const rows = parseCsv(
     'StudentID,Name,CourseCode,Grade,ClassTimeSchedule,PrerequisiteEdges\n' +
       '1234567,Ava Rahimi,CS-101,18.5,,\n' +
@@ -66,7 +66,7 @@ test('18.5 remains 18.5 in course averages and student GPA calculations', () => 
       '3456789,Mina Ahmadi,PHYS-103,20,,\n',
   );
 
-  const state = compileState(rows);
+  const state = await compileState(rows);
   const ava = state.students.find((student) => student.id === '1234567');
   const cs101 = state.courses.find((course) => course.code === 'CS-101');
   const noah = state.students.find((student) => student.id === '2345678');

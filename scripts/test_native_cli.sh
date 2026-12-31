@@ -15,6 +15,10 @@ exe="$PWD/build/academic"
   "$exe" data.csv EE-201 EE-201 | grep -F "Same course"
   if "$exe" data.csv CHEM-101 UNKNOWN 2> error.txt; then exit 1; fi
   grep -F 'Unknown course' error.txt
+  test "$("$exe" data.csv --where 'CS-101 AND NOT ART-101')" = 1001
+  test "$("$exe" data.csv --where '(ART-101 OR CHEM-101) AND CS-101')" = "$(printf '1001\n1002')"
+  if "$exe" data.csv --where 'CS-101 OR UNKNOWN' 2> error.txt; then exit 1; fi
+  if "$exe" data.csv --where '(CS-101 OR ART-101' 2> error.txt; then exit 1; fi
   printf 'invalid,row\n' > invalid.csv
   if "$exe" invalid.csv 2> error.txt; then exit 1; fi
   grep -F 'Invalid CSV row 1' error.txt

@@ -238,3 +238,7 @@ std::string JsonSerializer::exportFatJSON(const EngineData& data) {
 
     return json.str();
 }
+
+std::string JsonSerializer::quote(const std::string& value) {
+    return '"' + escapeJsonString(value) + '"';
+}

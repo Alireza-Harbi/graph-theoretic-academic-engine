@@ -7,6 +7,8 @@
 
 namespace JsonSerializer {
 
+std::string quote(const std::string& value);
+
 [[nodiscard]] std::string exportFatJSON(const EngineData& data);
 
 }

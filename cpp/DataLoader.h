@@ -1,6 +1,7 @@
 #ifndef GAME_DATA_LOADER_H
 #define GAME_DATA_LOADER_H
 
+#include <istream>
 #include <string>
 #include <vector>
 
@@ -25,7 +26,9 @@ struct EngineData {
 
 class DataLoader final {
 public:
-    [[nodiscard]] static EngineData loadCsv(const std::string& filepath);
+    [[nodiscard]] static EngineData readCsv(std::istream& input, bool strict = true);
+    [[nodiscard]] static EngineData loadCsv(const std::string& filepath,
+                                            bool strict = false);
 };
 
 #endif

@@ -73,12 +73,11 @@ namespace {
     return hour * 60 + minute;
 }
 
-void appendScheduleEvents(
-    const Course& course,
-    std::map<int, std::vector<std::pair<int, int>>>& eventsByDay) {
-    if (trimWhitespace(course.class_time_schedule).empty()) {
-        return;
-    }
+}  // namespace
+
+std::vector<Meeting> RoomCounter::meetings(const Course& course) {
+    std::vector<Meeting> result;
+    if (trimWhitespace(course.class_time_schedule).empty()) return result;
 
     static const std::regex intervalPattern(
         R"(^\s*(?:(mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\s+)?([0-9]{1,2}):([0-9]{2})\s*-\s*([0-9]{1,2}):([0-9]{2})\s*$)",
@@ -122,23 +121,24 @@ void appendScheduleEvents(
                 "' schedule interval must end after it starts");
         }
 
-        eventsByDay[day].push_back({startMinute, 1});
-        eventsByDay[day].push_back({endMinute, -1});
+        result.push_back({day, startMinute, endMinute, rawInterval});
 
         if (separator == std::string::npos) {
             break;
         }
         intervalStart = separator + 1;
     }
+    return result;
 }
-
-}  // namespace
 
 int RoomCounter::minimumRoomsNeeded(
     const std::vector<Course>& courses) {
     std::map<int, std::vector<std::pair<int, int>>> eventsByDay;
     for (const Course& course : courses) {
-        appendScheduleEvents(course, eventsByDay);
+        for (const auto& meeting : meetings(course)) {
+            eventsByDay[meeting.day].emplace_back(meeting.start, 1);
+            eventsByDay[meeting.day].emplace_back(meeting.end, -1);
+        }
     }
 
     int minimumRooms = 0;

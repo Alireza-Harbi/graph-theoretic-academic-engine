@@ -1,103 +1,60 @@
-import { motion } from 'motion/react';
-import { Users, BookOpen, GraduationCap, AlertTriangle, ShieldAlert, Sparkles } from 'lucide-react';
-import { AppState } from '../types';
+import type { AppState } from '../types';
 
-interface DashboardOverviewProps {
+type Props = {
   state: AppState;
-  onSelectTab: (tab: string) => void;
+  open: (tab: 'Students' | 'Courses' | 'Impact Analysis' | 'Chromatic Solver') => void;
+};
+
+export default function DashboardOverview({ state: s, open }: Props) {
+  const { curriculum, coloringAnalysis: proof } = s;
+  return <>
+    <div className="metrics">
+      {[
+        ['Students', s.totalStudents], ['Courses', s.totalCourses], ['Enrollments', s.totalEnrollments],
+        ['Mean GPA', s.averageGPA.toFixed(2)], ['Peak rooms', s.minimumRooms], ['Exam slots', proof.upperBound],
+      ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}
+    </div>
+    <div className="columns">
+      <section className="panel">
+        <h2>Weekly overlaps <small>{s.scheduleConflicts.length} {s.scheduleConflicts.length === 1 ? 'student' : 'students'}</small></h2>
+        {s.scheduleConflicts.length === 0 && <p>No overlapping classes.</p>}
+        {s.scheduleConflicts.map(s => <div className="line" key={s.studentId}>
+          <strong>{s.studentName} · {s.studentId}</strong>
+          {s.conflicts.map((c, i) => <p key={i}>{c.courseCode1} and {c.courseCode2} · {c.time1} / {c.time2}</p>)}
+        </div>)}
+        <button onClick={() => open('Students')}>Manage students</button>
+      </section>
+      <section className="panel">
+        <h2>Missing prerequisites <small>{s.prerequisiteViolations.length} {s.prerequisiteViolations.length === 1 ? 'record' : 'records'}</small></h2>
+        {s.prerequisiteViolations.length === 0 && <p>All required courses are present.</p>}
+        {s.prerequisiteViolations.map(v => <div className="line" key={v.studentId + v.courseCode}>
+          <strong>{v.studentName} · {v.studentId}</strong>
+          <p>{v.courseCode} requires {v.missingPrerequisites.join(', ')}</p>
+        </div>)}
+        <button onClick={() => open('Courses')}>Manage courses</button>
+      </section>
+      <section className="panel">
+        <h2>Prerequisite order</h2>
+        {curriculum.unknown.length ? <p>Missing from catalog · {curriculum.unknown.join(', ')}</p>
+          : curriculum.cycleCourse ? <p>Cycle detected at {curriculum.cycleCourse}. No valid order.</p>
+          : <><p>Longest chain · {curriculum.longestPath} courses</p>
+            <p className="mono">{curriculum.order.join(' · ') || 'No courses'}</p></>}
+        <button onClick={() => open('Impact Analysis')}>Preview a cancellation</button>
+      </section>
+      <section className="panel">
+        <h2>Exam schedule</h2>
+        <p>{proof.isOptimal ? <>Minimum verified · χ(G) = {proof.upperBound}</>
+          : <>Current bounds · {proof.lowerBound} ≤ χ(G) ≤ {proof.upperBound}</>}</p>
+        <SlotList state={s}/>
+        <button className="primary" onClick={() => open('Chromatic Solver')}>Explore conflicts</button>
+      </section>
+    </div>
+  </>;
 }
 
-export default function DashboardOverview({ state, onSelectTab }: DashboardOverviewProps) {
-  const cards = [
-    {
-      id: 'students',
-      title: 'Total Students',
-      value: state.totalStudents,
-      subtitle: 'Enrolled individuals',
-      icon: Users,
-      color: 'bg-blue-50 text-blue-600 border-blue-100',
-      tab: 'students',
-    },
-    {
-      id: 'courses',
-      title: 'Total Courses',
-      value: state.totalCourses,
-      subtitle: 'Academic offerings',
-      icon: BookOpen,
-      color: 'bg-indigo-50 text-indigo-600 border-indigo-100',
-      tab: 'courses',
-    },
-    {
-      id: 'chromatic',
-      title: state.coloringAnalysis.isOptimal ? 'Chromatic Number' : 'Coloring Upper Bound',
-      value: state.coloringAnalysis.upperBound,
-      subtitle: state.coloringAnalysis.isOptimal
-        ? 'Minimum exam slots proven'
-        : `${state.coloringAnalysis.lowerBound}–${state.coloringAnalysis.upperBound} slots bound χ(G)`,
-      icon: Sparkles,
-      color: 'bg-purple-50 text-purple-600 border-purple-100',
-      tab: 'courses',
-    },
-    {
-      id: 'gpa',
-      title: 'Cumulative GPA',
-      value: `${state.averageGPA} / 20`,
-      subtitle: 'Institutional average',
-      icon: GraduationCap,
-      color: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-      tab: 'students',
-    },
-    {
-      id: 'conflicts',
-      title: 'Schedule Conflicts',
-      value: state.scheduleConflicts.length,
-      subtitle: 'Overlapping classes',
-      icon: AlertTriangle,
-      color: state.scheduleConflicts.length > 0 
-        ? 'bg-amber-50 text-amber-600 border-amber-200 animate-pulse' 
-        : 'bg-gray-50 text-gray-500 border-gray-100',
-      tab: 'students',
-    },
-    {
-      id: 'violations',
-      title: 'Prerequisite Failures',
-      value: state.prerequisiteViolations.length,
-      subtitle: 'Missing requirements',
-      icon: ShieldAlert,
-      color: state.prerequisiteViolations.length > 0
-        ? 'bg-red-50 text-red-600 border-red-200'
-        : 'bg-gray-50 text-gray-500 border-gray-100',
-      tab: 'students',
-    },
-  ];
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4" id="dashboard-overview-container">
-      {cards.map((card, i) => {
-        const Icon = card.icon;
-        return (
-          <motion.div
-            key={card.id}
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: i * 0.05 }}
-            onClick={() => onSelectTab(card.tab)}
-            className={`p-5 rounded-xl border bg-white shadow-xs cursor-pointer hover:shadow-md transition-all flex flex-col justify-between ${card.color}`}
-            id={`stat-card-${card.id}`}
-          >
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{card.title}</p>
-                <h3 className="text-2xl font-bold tracking-tight text-gray-900 mt-1">{card.value}</h3>
-              </div>
-              <div className="p-2 rounded-lg bg-white/80 border border-inherit">
-                <Icon className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-xs text-gray-500 mt-4 font-mono">{card.subtitle}</p>
-          </motion.div>
-        );
-      })}
-    </div>
-  );
+export function SlotList({ state }: { state: AppState }) {
+  return <div className="slots">{state.examSchedule.map(slot =>
+    <div key={slot.slotIndex} style={{ borderLeftColor: slot.color }}>
+      <strong>{slot.timeSlot}</strong><span>{slot.courses.join(', ')}</span>
+    </div>)}</div>;
 }
