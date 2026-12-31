@@ -5,17 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --sourcemap --outfile=dist/server.mjs",
+    "start": "node dist/server.mjs --production",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "npm run test:grade && npm run test:coloring",
+    "test": "npm run test:grade && npm run test:coloring && bash scripts/test_native_cli.sh",
     "test:grade": "node --import tsx --test tests/grade.test.ts && bash scripts/test_cpp_grades.sh",
-    "test:coloring": "node --import tsx --test tests/coloring.test.ts && bash scripts/test_cpp_coloring.sh"
+    "test:coloring": "node --import tsx --test tests/coloring.test.ts tests/paths.test.ts && bash scripts/test_cpp_coloring.sh"
   },
   "dependencies": {
-    "@rollup/rollup-linux-arm64-gnu": "^4.62.2",
-    "@tailwindcss/oxide-linux-arm64-gnu": "^4.3.3",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
     "dotenv": "^17.2.3",
