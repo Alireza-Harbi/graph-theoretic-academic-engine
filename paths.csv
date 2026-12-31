@@ -1,0 +1,7 @@
+StudentID,Name,CourseCode,Grade,ClassTimeSchedule,PrerequisiteEdges
+1001,Student A,CHEM-101,15,,
+1001,Student A,CS-101,16,,
+1002,Student B,ART-101,17,,
+1002,Student B,CS-101,18,,
+1003,Student C,MATH-102,19,,
+,,EE-201,,,

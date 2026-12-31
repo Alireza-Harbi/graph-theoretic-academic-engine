@@ -96,7 +96,6 @@ async function startServer() {
 
       if (queryActions.includes(normalizedAction)) {
         const rows = parseCsv(rawCsv);
-        console.log('ROWS:', rows.slice(0,2));
         const state = compileState(rows);
         res.json(state);
         return;
@@ -114,7 +113,7 @@ async function startServer() {
   });
 
   // Serve static assets or mount Vite dev server
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' && !process.argv.includes('--production')) {
     console.log('Starting server in development mode with Vite middleware...');
     const vite = await createViteServer({
       server: { middlewareMode: true },

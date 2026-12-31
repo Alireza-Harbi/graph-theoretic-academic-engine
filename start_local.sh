@@ -1,4 +1,5 @@
 #!/bin/bash
+set -eo pipefail
 # Local Execution Master Script
 # This runs the application completely locally, without any AI API keys.
 
@@ -15,17 +16,17 @@ fi
 
 # 1. Install Node dependencies
 echo "[1/3] Installing NPM dependencies..."
-npm install
+npm ci
 
 # 2. Check for Emscripten and build WASM if available
 echo "[2/3] Checking for Emscripten (C++ Compiler)..."
-if command -v emcc &> /dev/null
+if command -v em++ &> /dev/null
 then
-    echo "      emcc found! Building C++ algorithms to WASM..."
+    echo "      em++ found! Building C++ algorithms to WASM..."
     bash build_wasm.sh
 else
-    echo "      emcc NOT found."
-    echo "      The app will fall back to the TypeScript replica of your C++ logic."
+    echo "      em++ NOT found."
+    echo "      Using the bundled WebAssembly module with a TypeScript fallback."
     echo "      To run the actual C++ files, please install Emscripten SDK and run this script again."
     echo "      Instructions: https://emscripten.org/docs/getting_started/downloads.html"
 fi
